@@ -135,6 +135,8 @@ nav li.sub:hover ul.submenu,nav li.sub:focus-within ul.submenu,nav li.sub.open u
 .arrows button{width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-size:22px;cursor:pointer}
 .arrows button:hover{background:rgba(255,255,255,.12)}
 .arrows button:disabled{opacity:.3;cursor:default}
+#pfPlay{display:grid;place-items:center;padding:0}#pfPlay svg{width:22px;height:22px}
+#pfPlay .i-play,#pfPlay.off .i-pause{display:none}#pfPlay.off .i-play{display:inline}
 .track{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:max(5vw,16px);padding:8px max(5vw,16px) 12px;margin:28px calc(-1*max(5vw,16px)) 0;scrollbar-width:none;overscroll-behavior-x:contain}
 .track::-webkit-scrollbar{display:none}
 .slide{flex:0 0 min(78%,620px);scroll-snap-align:start;min-width:0;text-align:center}
@@ -472,7 +474,7 @@ footer{background:#132A60}
   <div class="wrap">
     <div class="pfhead">
       <div><h2>La nostra rete di imprese</h2><p class="lead" style="margin:0">La nostra visione è costruire una vera rete di imprese, con servizi sinergici e complementari e una base comune: una struttura che garantisca solidità, riduca i rischi e renda efficiente ogni investimento.</p></div>
-      <div class="arrows"><button type="button" id="pfPrev" aria-label="Azienda precedente">←</button><button type="button" id="pfNext" aria-label="Azienda successiva">→</button></div>
+      <div class="arrows"><button type="button" id="pfPrev" aria-label="Azienda precedente">←</button><button type="button" id="pfPlay" aria-label="Ferma lo scorrimento automatico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5l11 7-11 7z"/></svg></button><button type="button" id="pfNext" aria-label="Azienda successiva">→</button></div>
     </div>
     <div class="track" id="pfTrack" tabindex="0" aria-label="Rete di imprese, scorri lateralmente"></div>
     <div class="dots" id="pfDots"></div>
@@ -668,6 +670,24 @@ $('pfPrev').addEventListener('click',()=>go(cur-1));$('pfNext').addEventListener
 dots.forEach((d,i)=>d.addEventListener('click',()=>go(i)));
 tr.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();go(cur+1)}if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1)}});
 mark();
+/* scorrimento automatico: una scheda ogni 4,5 s. Si sospende con il mouse sopra, il focus o la banda fuori schermo; si ferma con clic, frecce, pallini, swipe o pulsante pausa */
+{const play=$('pfPlay');let on=!matchMedia('(prefers-reduced-motion: reduce)').matches,seen=false,hover=false,focus=false,touch=null,timer;
+const arm=()=>{clearInterval(timer);if(on&&seen&&!hover&&!focus&&!touch&&!document.hidden)timer=setInterval(()=>go($('pfNext').disabled?0:cur+1),4500)};
+const set=v=>{on=v;play.classList.toggle('off',!on);play.setAttribute('aria-label',on?'Ferma lo scorrimento automatico':'Avvia lo scorrimento automatico');arm()};
+play.addEventListener('click',()=>set(!on));
+[$('pfPrev'),$('pfNext'),...dots,tr].forEach(el=>el.addEventListener('click',()=>set(false)));
+tr.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft')set(false)});
+tr.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY))set(false)},{passive:true});
+tr.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){hover=true;arm()}});
+tr.addEventListener('pointerleave',()=>{hover=false;arm()});
+tr.addEventListener('focusin',e=>{focus=e.target.matches(':focus-visible');arm()});
+tr.addEventListener('focusout',()=>{focus=false;arm()});
+tr.addEventListener('touchstart',e=>{touch=e.touches[0];arm()},{passive:true});
+tr.addEventListener('touchmove',e=>{const t=e.touches[0],dx=Math.abs(t.clientX-touch.clientX);if(on&&dx>10&&dx>Math.abs(t.clientY-touch.clientY))set(false)},{passive:true});
+['touchend','touchcancel'].forEach(n=>tr.addEventListener(n,()=>{touch=null;arm()}));
+document.addEventListener('visibilitychange',arm);
+new IntersectionObserver(es=>{seen=es[es.length-1].isIntersecting;arm()},{threshold:.35}).observe(tr);
+set(on)}
 $('faqList').innerHTML=faq.map((f,i)=>`<div class="qa"><button type="button" class="qh" id="fq${i}" aria-expanded="${i===0}" aria-controls="fa${i}">${f[0]}</button><p class="qb" id="fa${i}" role="region" aria-labelledby="fq${i}"${i===0?'':' hidden'}>${f[1]}</p></div>`).join('');
 $('faqList').addEventListener('click',e=>{const h=e.target.closest('.qh');if(!h)return;const o=h.getAttribute('aria-expanded')!=='true';h.setAttribute('aria-expanded',o);$(h.getAttribute('aria-controls')).hidden=!o});
 const topics=['Prima call conoscitiva','Check-up',...services.map(s=>s[0]),'Spazi attrezzati, infrastrutture e networking','Domiciliazione fiscale, segreteria e custodia societaria','Servizi digitali, infrastruttura software e servizi di rete','Diventa partner della rete','Lavora con noi','Altro'];
