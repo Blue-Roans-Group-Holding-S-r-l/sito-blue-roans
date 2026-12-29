@@ -135,8 +135,6 @@ nav li.sub:hover ul.submenu,nav li.sub:focus-within ul.submenu,nav li.sub.open u
 .arrows button{width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-size:22px;cursor:pointer}
 .arrows button:hover{background:rgba(255,255,255,.12)}
 .arrows button:disabled{opacity:.3;cursor:default}
-#pfPlay{display:grid;place-items:center;padding:0}#pfPlay svg{width:22px;height:22px}
-#pfPlay .i-play,#pfPlay.off .i-pause{display:none}#pfPlay.off .i-play{display:inline}
 .track{display:flex;gap:20px;overflow-x:auto;padding:8px max(5vw,16px) 12px;margin:28px calc(-1*max(5vw,16px)) 0;scrollbar-width:none;overscroll-behavior-x:contain}
 .track::-webkit-scrollbar{display:none}
 .slide{flex:0 0 min(78%,620px);min-width:0;text-align:center}
@@ -474,7 +472,7 @@ footer{background:#132A60}
   <div class="wrap">
     <div class="pfhead">
       <div><h2>La nostra rete di imprese</h2><p class="lead" style="margin:0">La nostra visione è costruire una vera rete di imprese, con servizi sinergici e complementari e una base comune: una struttura che garantisca solidità, riduca i rischi e renda efficiente ogni investimento.</p></div>
-      <div class="arrows"><button type="button" id="pfPrev" aria-label="Azienda precedente">←</button><button type="button" id="pfPlay" aria-label="Ferma lo scorrimento automatico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5l11 7-11 7z"/></svg></button><button type="button" id="pfNext" aria-label="Azienda successiva">→</button></div>
+      <div class="arrows"><button type="button" id="pfPrev" aria-label="Azienda precedente">←</button><button type="button" id="pfNext" aria-label="Azienda successiva">→</button></div>
     </div>
     <div class="track" id="pfTrack" tabindex="0" aria-label="Rete di imprese, scorri lateralmente"></div>
     <div class="dots" id="pfDots"></div>
@@ -664,7 +662,7 @@ $('pfDots').innerHTML=portfolio.map((p,i)=>`<button type="button" aria-label="Va
 const slides=[...tr.children],dots=[...$('pfDots').children];
 /* scorrimento continuo ad anello: le schede sono ripetute una seconda volta, così dopo l'ultima si vede subito la prima */
 slides.forEach(sl=>{const c=sl.cloneNode(true);c.setAttribute('aria-hidden','true');c.querySelectorAll('a').forEach(a=>a.tabIndex=-1);tr.append(c)});
-{const SPEED=60,play=$('pfPlay'),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+{const SPEED=60,calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let on=!calm,seen=false,focus=false,touch=null,swiped=false,cur=-1,aim=null,pos=0,last=0,raf=0,idle;
 const left=i=>slides[i].offsetLeft-slides[0].offsetLeft,loop=()=>tr.children[slides.length].offsetLeft-slides[0].offsetLeft;
 const near=x=>{let best=0,bd=1e9;slides.forEach((s,i)=>{const d=Math.abs(left(i)-x);if(d<bd){bd=d;best=i}});return loop()-x<bd?slides.length:best};
@@ -676,8 +674,7 @@ if(sh){tr.scrollLeft+=sh;x+=sh}
 const pts=[...all,...all.map(v=>v+W)];to(d>0?pts.find(v=>v>x+10):pts.reverse().find(v=>v<x-10))};
 const tickRun=t=>{pos+=SPEED*Math.min(t-last,50)/1000;last=t;const W=loop();if(pos>=W)pos-=W;tr.scrollLeft=pos;raf=requestAnimationFrame(tickRun)};
 const arm=()=>{cancelAnimationFrame(raf);if(on&&seen&&!focus&&!touch&&!document.hidden){aim=null;pos=tr.scrollLeft;last=performance.now();raf=requestAnimationFrame(tickRun)}};
-const set=v=>{on=v;play.classList.toggle('off',!on);play.setAttribute('aria-label',on?'Ferma lo scorrimento automatico':'Avvia lo scorrimento automatico');arm()};
-play.addEventListener('click',()=>{swiped=false;set(!on)});
+const set=v=>{on=v;arm()};
 tr.addEventListener('click',()=>set(false));
 $('pfPrev').addEventListener('click',()=>{set(false);step(-1)});$('pfNext').addEventListener('click',()=>{set(false);step(1)});
 dots.forEach((d,i)=>d.addEventListener('click',()=>{set(false);const W=loop();if(tr.scrollLeft>=W)tr.scrollLeft-=W;to(left(i))}));
