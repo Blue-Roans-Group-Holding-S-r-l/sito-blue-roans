@@ -137,9 +137,9 @@ nav li.sub:hover ul.submenu,nav li.sub:focus-within ul.submenu,nav li.sub.open u
 .arrows button:disabled{opacity:.3;cursor:default}
 #pfPlay{display:grid;place-items:center;padding:0}#pfPlay svg{width:22px;height:22px}
 #pfPlay .i-play,#pfPlay.off .i-pause{display:none}#pfPlay.off .i-play{display:inline}
-.track{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:max(5vw,16px);padding:8px max(5vw,16px) 12px;margin:28px calc(-1*max(5vw,16px)) 0;scrollbar-width:none;overscroll-behavior-x:contain}
+.track{display:flex;gap:20px;overflow-x:auto;padding:8px max(5vw,16px) 12px;margin:28px calc(-1*max(5vw,16px)) 0;scrollbar-width:none;overscroll-behavior-x:contain}
 .track::-webkit-scrollbar{display:none}
-.slide{flex:0 0 min(78%,620px);scroll-snap-align:start;min-width:0;text-align:center}
+.slide{flex:0 0 min(78%,620px);min-width:0;text-align:center}
 .shot{position:relative;aspect-ratio:4/5;max-height:560px;width:100%;border-radius:22px;overflow:hidden;display:grid;place-items:center}
 .shot svg{position:absolute;inset:0;width:100%;height:100%}
 .shot b{position:relative;font:700 clamp(54px,9vw,96px) Montserrat,sans-serif;color:#fff;letter-spacing:-.03em;text-shadow:0 6px 30px rgba(0,0,0,.25)}
@@ -662,32 +662,38 @@ const tr=$('pfTrack');
 tr.innerHTML=portfolio.map((p,i)=>`<article class="slide" aria-label="${i+1} di ${portfolio.length}">${p[6]?`<div class="shot logo"><img src="${p[6]}" alt="Logo ${p[0]}" loading="lazy"${p[7]?` style="--lw:${p[7]}"`:''}></div>`:`<div class="shot logo"><b>${p[1]}</b><small>Logo da inserire</small></div>`}<h3>${p[0]}</h3><p>${p[3]||"Descrizione dell'azienda da inserire."}</p>${p[4]?`<a class="pill" href="${p[4]}" target="_blank" rel="noopener">${p[5]} ↗</a>`:'<span class="pill">Sito web da inserire</span>'}</article>`).join('');
 $('pfDots').innerHTML=portfolio.map((p,i)=>`<button type="button" aria-label="Vai a ${p[0]}"></button>`).join('');
 const slides=[...tr.children],dots=[...$('pfDots').children];
-let cur=0;
-const go=i=>{i=Math.max(0,Math.min(slides.length-1,i));tr.scrollTo({left:slides[i].offsetLeft-slides[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
-const mark=()=>{const x=tr.scrollLeft;let best=0,bd=1e9;slides.forEach((sl,i)=>{const d=Math.abs(sl.offsetLeft-slides[0].offsetLeft-x);if(d<bd){bd=d;best=i}});if(x+tr.clientWidth>=tr.scrollWidth-4)best=slides.length-1;cur=best;dots.forEach((d,i)=>d.setAttribute('aria-current',i===cur));$('pfPrev').disabled=cur===0;$('pfNext').disabled=x+tr.clientWidth>=tr.scrollWidth-4};
-tr.addEventListener('scroll',()=>requestAnimationFrame(mark),{passive:true});
-$('pfPrev').addEventListener('click',()=>go(cur-1));$('pfNext').addEventListener('click',()=>go(cur+1));
-dots.forEach((d,i)=>d.addEventListener('click',()=>go(i)));
-tr.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){e.preventDefault();go(cur+1)}if(e.key==='ArrowLeft'){e.preventDefault();go(cur-1)}});
-mark();
-/* scorrimento automatico: una scheda ogni 4,5 s. Si sospende con il mouse sopra, il focus o la banda fuori schermo; si ferma con clic, frecce, pallini, swipe o pulsante pausa */
-{const play=$('pfPlay');let on=!matchMedia('(prefers-reduced-motion: reduce)').matches,seen=false,hover=false,focus=false,touch=null,timer;
-const arm=()=>{clearInterval(timer);if(on&&seen&&!hover&&!focus&&!touch&&!document.hidden)timer=setInterval(()=>go($('pfNext').disabled?0:cur+1),4500)};
+/* scorrimento continuo ad anello: le schede sono ripetute una seconda volta, così dopo l'ultima si vede subito la prima */
+slides.forEach(sl=>{const c=sl.cloneNode(true);c.setAttribute('aria-hidden','true');c.querySelectorAll('a').forEach(a=>a.tabIndex=-1);tr.append(c)});
+{const SPEED=60,play=$('pfPlay'),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let on=!calm,seen=false,focus=false,touch=null,swiped=false,cur=-1,aim=null,pos=0,last=0,raf=0,idle;
+const left=i=>slides[i].offsetLeft-slides[0].offsetLeft,loop=()=>tr.children[slides.length].offsetLeft-slides[0].offsetLeft;
+const near=x=>{let best=0,bd=1e9;slides.forEach((s,i)=>{const d=Math.abs(left(i)-x);if(d<bd){bd=d;best=i}});return loop()-x<bd?slides.length:best};
+const mark=()=>{const i=near(tr.scrollLeft%loop())%slides.length;if(i!==cur){cur=i;dots.forEach((d,k)=>d.setAttribute('aria-current',k===cur))}};
+const to=x=>{aim=x;tr.scrollTo({left:x,behavior:calm?'auto':'smooth'})};
+const step=d=>{const W=loop(),all=slides.map((s,i)=>left(i));let x=aim??tr.scrollLeft,sh=0;
+if(x>=W)sh=-W;else if(d<0&&x<10)sh=W;
+if(sh){tr.scrollLeft+=sh;x+=sh}
+const pts=[...all,...all.map(v=>v+W)];to(d>0?pts.find(v=>v>x+10):pts.reverse().find(v=>v<x-10))};
+const tickRun=t=>{pos+=SPEED*Math.min(t-last,50)/1000;last=t;const W=loop();if(pos>=W)pos-=W;tr.scrollLeft=pos;raf=requestAnimationFrame(tickRun)};
+const arm=()=>{cancelAnimationFrame(raf);if(on&&seen&&!focus&&!touch&&!document.hidden){aim=null;pos=tr.scrollLeft;last=performance.now();raf=requestAnimationFrame(tickRun)}};
 const set=v=>{on=v;play.classList.toggle('off',!on);play.setAttribute('aria-label',on?'Ferma lo scorrimento automatico':'Avvia lo scorrimento automatico');arm()};
-play.addEventListener('click',()=>set(!on));
-[$('pfPrev'),$('pfNext'),...dots,tr].forEach(el=>el.addEventListener('click',()=>set(false)));
-tr.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft')set(false)});
-tr.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY))set(false)},{passive:true});
-tr.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){hover=true;arm()}});
-tr.addEventListener('pointerleave',()=>{hover=false;arm()});
+play.addEventListener('click',()=>{swiped=false;set(!on)});
+tr.addEventListener('click',()=>set(false));
+$('pfPrev').addEventListener('click',()=>{set(false);step(-1)});$('pfNext').addEventListener('click',()=>{set(false);step(1)});
+dots.forEach((d,i)=>d.addEventListener('click',()=>{set(false);const W=loop();if(tr.scrollLeft>=W)tr.scrollLeft-=W;to(left(i))}));
+tr.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();set(false);step(e.key==='ArrowRight'?1:-1)}});
+tr.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){aim=null;set(false)}},{passive:true});
 tr.addEventListener('focusin',e=>{focus=e.target.matches(':focus-visible');arm()});
 tr.addEventListener('focusout',()=>{focus=false;arm()});
-tr.addEventListener('touchstart',e=>{touch=e.touches[0];arm()},{passive:true});
-tr.addEventListener('touchmove',e=>{const t=e.touches[0],dx=Math.abs(t.clientX-touch.clientX);if(on&&dx>10&&dx>Math.abs(t.clientY-touch.clientY))set(false)},{passive:true});
-['touchend','touchcancel'].forEach(n=>tr.addEventListener(n,()=>{touch=null;arm()}));
+/* dito sul telefono: lo swipe orizzontale ferma la banda e, alla fine, la allinea alla scheda più vicina */
+const settle=()=>{clearTimeout(idle);idle=setTimeout(()=>{if(on||touch)return;aim=null;if(swiped){swiped=false;const W=loop(),x=tr.scrollLeft,b=x>=W?W:0,i=near(x-b);to(b+(i===slides.length?W:left(i)))}},160)};
+tr.addEventListener('scroll',()=>{requestAnimationFrame(mark);if(!on)settle()},{passive:true});
+tr.addEventListener('touchstart',e=>{touch=e.touches[0];aim=null;arm();const W=loop(),x=tr.scrollLeft;if(x>=W)tr.scrollLeft=x-W;else if(x<tr.clientWidth)tr.scrollLeft=x+W},{passive:true});
+tr.addEventListener('touchmove',e=>{const t=e.touches[0],dx=Math.abs(t.clientX-touch.clientX);if(dx>10&&dx>Math.abs(t.clientY-touch.clientY)){swiped=true;if(on)set(false)}},{passive:true});
+['touchend','touchcancel'].forEach(n=>tr.addEventListener(n,()=>{touch=null;arm();if(swiped)settle()}));
 document.addEventListener('visibilitychange',arm);
-new IntersectionObserver(es=>{seen=es[es.length-1].isIntersecting;arm()},{threshold:.35}).observe(tr);
-set(on)}
+new IntersectionObserver(es=>{seen=es[es.length-1].isIntersecting;if(seen)tr.querySelectorAll('img').forEach(m=>m.loading='eager');arm()},{threshold:.1}).observe(tr);
+mark();set(on)}
 $('faqList').innerHTML=faq.map((f,i)=>`<div class="qa"><button type="button" class="qh" id="fq${i}" aria-expanded="${i===0}" aria-controls="fa${i}">${f[0]}</button><p class="qb" id="fa${i}" role="region" aria-labelledby="fq${i}"${i===0?'':' hidden'}>${f[1]}</p></div>`).join('');
 $('faqList').addEventListener('click',e=>{const h=e.target.closest('.qh');if(!h)return;const o=h.getAttribute('aria-expanded')!=='true';h.setAttribute('aria-expanded',o);$(h.getAttribute('aria-controls')).hidden=!o});
 const topics=['Prima call conoscitiva','Check-up',...services.map(s=>s[0]),'Spazi attrezzati, infrastrutture e networking','Domiciliazione fiscale, segreteria e custodia societaria','Servizi digitali, infrastruttura software e servizi di rete','Diventa partner della rete','Lavora con noi','Altro'];
