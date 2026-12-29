@@ -766,7 +766,7 @@ function geo(W,H){if(mob.matches){const R=Math.min(W*.32,H*.44);return{cx:W-R-10
 function gem(W,H){
  const {cx,cy,R}=geo(W,H);
  /* scudo simmetrico: vertici del lato sinistro (in frazioni di R), riflessi a destra; punta in alto e in basso sull'asse */
- const half=[[-.34,.93],[-.72,.46],[-.88,-.19],[-.61,-.82]],unit=[[0,-.95],...half.map(([x,y])=>[-x,y]).reverse(),[0,1.1],...half];
+ const half=[[-.3,.98],[-.72,.46],[-.88,-.19],[-.61,-.82]],unit=[[0,-.95],...half.map(([x,y])=>[-x,y]).reverse(),[0,1.05],...half];
  const n=unit.length,pts=unit.map(([x,y])=>[cx+x*R,cy+y*R]);
  let g=`<path d="M${pts.map(p=>p.map(v=>v.toFixed(1))).join('L')}Z" fill="#1E3F8A" opacity=".18" transform="translate(10 16)"/>`;
  const tone=['#ffffff','#f4f9fe','#eaf3fc','#fbfdff','#eef5fd','#eef5fd','#ffffff','#f1f7fd','#e6f0fb','#f8fbff'];
