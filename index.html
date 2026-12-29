@@ -765,11 +765,11 @@ const mob=matchMedia('(max-width:600px)');
 function geo(W,H){if(mob.matches){const R=Math.min(W*.32,H*.44);return{cx:W-R-10,cy:H*.5,R,m:1}}return{cx:W*.52,cy:H*.5,R:Math.min(W*.44,H*.42,300),m:0}}
 function gem(W,H){
  const {cx,cy,R}=geo(W,H);
- /* scudo simmetrico a nove lati: vertici del lato sinistro (in frazioni di R), riflessi a destra; punta in alto, base piatta */
- const half=[[-.34,.93],[-.72,.46],[-.88,-.19],[-.61,-.82]],unit=[[0,-.95],...half.map(([x,y])=>[-x,y]).reverse(),...half];
+ /* scudo simmetrico: vertici del lato sinistro (in frazioni di R), riflessi a destra; punta in alto e in basso sull'asse */
+ const half=[[-.34,.93],[-.72,.46],[-.88,-.19],[-.61,-.82]],unit=[[0,-.95],...half.map(([x,y])=>[-x,y]).reverse(),[0,1.1],...half];
  const n=unit.length,pts=unit.map(([x,y])=>[cx+x*R,cy+y*R]);
  let g=`<path d="M${pts.map(p=>p.map(v=>v.toFixed(1))).join('L')}Z" fill="#1E3F8A" opacity=".18" transform="translate(10 16)"/>`;
- const tone=['#ffffff','#f4f9fe','#eaf3fc','#fbfdff','#eef5fd','#ffffff','#f1f7fd','#e6f0fb','#f8fbff'];
+ const tone=['#ffffff','#f4f9fe','#eaf3fc','#fbfdff','#eef5fd','#eef5fd','#ffffff','#f1f7fd','#e6f0fb','#f8fbff'];
  pts.forEach((p,k)=>{const q=pts[(k+1)%n];g+=`<path d="M${cx},${cy}L${p}L${q}Z" fill="${tone[k]}" stroke="${tone[k]}" stroke-width=".8"/>`});
  return g}
 const drawMesh=()=>{
